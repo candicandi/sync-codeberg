@@ -30,29 +30,29 @@ jobs:
           git remote set-url --push origin \
             "https://x-access-token:${TARGET_TOKEN}@github.com/candicandi/forgejo.git"
 
-          echo "==> 4. 推送 LFS 对象"
+          echo "==> 4. 关键：取消 remote.origin.mirror，允许后续传入 refspec"
+          git config --unset remote.origin.mirror
+
+          echo "==> 5. 推送 LFS 对象"
           git lfs push --all origin
 
-          echo "==> 5. 列出所有 refs，过滤掉 GitHub 不接受的命名空间"
-          # refs/github-services 是非标准引用，refs/pull 是 GitHub 只读的 PR 引用
+          echo "==> 6. 列出所有 refs，过滤掉 GitHub 不接受的命名空间"
           git for-each-ref --format='%(refname)' \
             | grep -v '^refs/github-services/' \
             | grep -v '^refs/pull/' \
             > /tmp/refs-to-push.txt
 
-          echo "==> 6. 分批推送 refs（每批 4000 个，避开 GitHub 5000 上限）"
+          echo "==> 7. 分批推送 refs（每批 4000 个，避开 GitHub 5000 上限）"
           cat /tmp/refs-to-push.txt \
             | xargs -n 4000 git push origin --force
 
-          echo "==> 7. 删除 GitHub 目标端上游不存在的 refs（同样分批）"
-          # 先列出 GitHub 当前所有 refs
+          echo "==> 8. 删除 GitHub 目标端上游不存在的 refs（同样分批）"
           git ls-remote origin \
             | awk '{print $2}' \
             | grep -v '^refs/pull/' \
             | grep -v '^refs/github-services/' \
             > /tmp/target-refs.txt
 
-          # 计算目标端有、但上游没有的 refs（即需要删除的）
           comm -23 <(sort /tmp/target-refs.txt) <(sort /tmp/refs-to-push.txt) \
             | awk '{print ":" $1}' \
             > /tmp/refs-to-delete.txt
