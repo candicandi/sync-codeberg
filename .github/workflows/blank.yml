@@ -1,0 +1,42 @@
+name: Mirror Forgejo from Codeberg to GitHub
+
+on:
+  schedule:
+    # 每天 UTC 03:17 同步一次；forgejo 仓库较大，不要跑太频繁
+    - cron: '17 3 * * *'
+  workflow_dispatch:   # 支持手动触发
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360   # 单 job 上限 6 小时
+
+    steps:
+      - name: Mirror Codeberg forgejo -> GitHub candicandi/forgejo
+        env:
+          TARGET_TOKEN: ${{ secrets.TARGET_PAT }}
+        run: |
+          set -euo pipefail
+
+          # 启用 Git LFS
+          git lfs install
+
+          echo "==> 1. 从 Codeberg 完整镜像克隆"
+          git clone --mirror https://codeberg.org/forgejo/forgejo.git repo.git
+
+          cd repo.git
+
+          echo "==> 2. 拉取所有 LFS 对象"
+          git lfs fetch --all
+
+          echo "==> 3. 将 push 地址指向 GitHub 目标仓库"
+          git remote set-url --push origin \
+            "https://x-access-token:${TARGET_TOKEN}@github.com/candicandi/forgejo.git"
+
+          echo "==> 4. 推送 LFS 对象"
+          git lfs push --all origin
+
+          echo "==> 5. 镜像推送所有分支、标签、refs，并删除目标端多余 refs"
+          git push --mirror
+
+          echo "==> Done."
