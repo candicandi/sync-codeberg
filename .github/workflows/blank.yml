@@ -46,17 +46,18 @@ jobs:
           cat /tmp/refs-to-push.txt \
             | xargs -n 4000 git push origin --force
 
-          echo "==> 8. 删除 GitHub 目标端上游不存在的 refs（同样分批）"
+          echo "==> 8. 删除 GitHub 目标端上游不存在的 refs（过滤 peeled 条目，分批删除）"
           git ls-remote origin \
             | awk '{print $2}' \
             | grep -v '^refs/pull/' \
             | grep -v '^refs/github-services/' \
+            | grep -v '\^{}$' \
             > /tmp/target-refs.txt
-
+          
           comm -23 <(sort /tmp/target-refs.txt) <(sort /tmp/refs-to-push.txt) \
             | awk '{print ":" $1}' \
             > /tmp/refs-to-delete.txt
-
+          
           if [ -s /tmp/refs-to-delete.txt ]; then
             cat /tmp/refs-to-delete.txt \
               | xargs -n 4000 git push origin
